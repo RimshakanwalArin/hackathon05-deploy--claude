@@ -1,0 +1,123 @@
+# Default values for task-service Helm chart
+
+replicaCount: 1
+
+image:
+  repository: phase-v/task-service
+  pullPolicy: IfNotPresent
+  tag: "0.1.0"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: "task-service"
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: "phase-v-app"
+
+podAnnotations:
+  dapr.io/enabled: "true"
+  dapr.io/app-id: "task-service"
+  dapr.io/app-port: "8001"
+  dapr.io/log-level: "info"
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: true
+
+service:
+  type: ClusterIP
+  port: 8001
+  targetPort: 8001
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: "nginx"
+  annotations: {}
+  hosts:
+    - host: task-service.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 250m
+    memory: 256Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+    - weight: 100
+      podAffinityTerm:
+        labelSelector:
+          matchExpressions:
+          - key: app
+            operator: In
+            values:
+            - task-service
+        topologyKey: kubernetes.io/hostname
+
+# Environment variables
+env:
+  LOG_LEVEL: "INFO"
+  ENVIRONMENT: "production"
+
+# Dapr configuration
+dapr:
+  enabled: true
+  appId: "task-service"
+  appPort: 8001
+  pubSubName: "kafka-pubsub"
+  stateStore: "postgres-state"
+
+# Database configuration
+database:
+  host: "postgres"
+  port: 5432
+  name: "neondb"
+  schema: "tasks_schema"
+  # password should be set via secrets
+
+# Health checks
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8001
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: 8001
+  initialDelaySeconds: 10
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3

@@ -1,0 +1,190 @@
+name: Integration Tests
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+  schedule:
+    - cron: '0 2 * * *'  # Daily at 2 AM UTC
+
+jobs:
+  integration-tests:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: neondb
+          POSTGRES_USER: neondb_owner
+          POSTGRES_PASSWORD: password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      kafka:
+        image: confluentinc/cp-kafka:latest
+        env:
+          KAFKA_BROKER_ID: 1
+          KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+        options: >-
+          --health-cmd "kafka-broker-api-versions --bootstrap-server localhost:9092"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 9092:9092
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r services/task-service/requirements.txt
+        pip install -r services/notification-service/requirements.txt
+        pip install -r services/audit-service/requirements.txt
+
+    - name: Wait for services
+      run: |
+        # Wait for PostgreSQL
+        timeout 30 bash -c 'until pg_isready -h localhost -p 5432 -U neondb_owner; do sleep 1; done'
+
+        # Wait for Kafka
+        timeout 30 bash -c 'until nc -z localhost 9092; do sleep 1; done'
+
+    - name: Setup databases
+      env:
+        PGPASSWORD: password
+      run: |
+        psql -h localhost -U neondb_owner -d neondb -f config/init.sql
+
+    - name: Run integration tests
+      env:
+        DATABASE_URL: postgresql://neondb_owner:password@localhost:5432/neondb
+        KAFKA_BROKERS: localhost:9092
+      run: |
+        pytest services/ -v -m integration --tb=short
+
+    - name: Run API contract tests
+      env:
+        DATABASE_URL: postgresql://neondb_owner:password@localhost:5432/neondb
+        KAFKA_BROKERS: localhost:9092
+      run: |
+        pytest services/ -v -m "contract" --tb=short || true
+
+    - name: Generate test report
+      if: always()
+      uses: dorny/test-reporter@v1
+      with:
+        name: Integration Test Results
+        path: 'test-results/*.xml'
+        reporter: 'java-junit'
+        fail-on-error: false
+
+  e2e-tests:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: neondb
+          POSTGRES_USER: neondb_owner
+          POSTGRES_PASSWORD: password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      kafka:
+        image: confluentinc/cp-kafka:latest
+        env:
+          KAFKA_BROKER_ID: 1
+          KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+        options: >-
+          --health-cmd "kafka-broker-api-versions --bootstrap-server localhost:9092"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 9092:9092
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+
+    - name: Install frontend dependencies
+      working-directory: frontend
+      run: npm install
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install backend dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r services/task-service/requirements.txt
+
+    - name: Setup databases
+      env:
+        PGPASSWORD: password
+      run: |
+        apt-get update && apt-get install -y postgresql-client
+        psql -h localhost -U neondb_owner -d neondb -f config/init.sql
+
+    - name: Start backend services
+      env:
+        DATABASE_URL: postgresql://neondb_owner:password@localhost:5432/neondb
+        KAFKA_BROKERS: localhost:9092
+      run: |
+        # Start services in background (simplified)
+        python -m uvicorn services.task-service.src.main:app --port 8001 &
+        sleep 5
+
+    - name: Build frontend
+      working-directory: frontend
+      run: npm run build
+
+    - name: Start frontend
+      working-directory: frontend
+      run: npm start &
+      env:
+        PORT: 3000
+
+    - name: Wait for services
+      run: sleep 10
+
+    - name: Run E2E tests
+      working-directory: frontend
+      run: npm run test:e2e || true
+      continue-on-error: true

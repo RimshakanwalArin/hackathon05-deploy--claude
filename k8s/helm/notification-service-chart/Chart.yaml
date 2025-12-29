@@ -1,0 +1,19 @@
+apiVersion: v2
+name: notification-service
+description: Notification Service - Microservice for reminder scheduling and delivery
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+keywords:
+  - notification
+  - reminder
+  - microservice
+
+home: https://github.com/anthropics/phase-v-advanced
+sources:
+  - https://github.com/anthropics/phase-v-advanced
+
+maintainers:
+  - name: Phase V Team
+    email: team@example.com

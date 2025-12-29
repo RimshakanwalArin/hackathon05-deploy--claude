@@ -1,0 +1,21 @@
+apiVersion: v2
+name: task-service
+description: Task Service - Microservice for task CRUD and recurring pattern management
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+keywords:
+  - task
+  - microservice
+  - dapr
+
+home: https://github.com/anthropics/phase-v-advanced
+sources:
+  - https://github.com/anthropics/phase-v-advanced
+
+maintainers:
+  - name: Phase V Team
+    email: team@example.com
+
+dependencies: []

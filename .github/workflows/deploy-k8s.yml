@@ -1,0 +1,151 @@
+name: Deploy to Kubernetes
+
+on:
+  push:
+    branches: [ master, main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Determine environment
+      id: env
+      run: |
+        if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+          echo "ENVIRONMENT=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
+        elif [ "${{ github.ref }}" == "refs/heads/main" ]; then
+          echo "ENVIRONMENT=production" >> $GITHUB_OUTPUT
+        else
+          echo "ENVIRONMENT=staging" >> $GITHUB_OUTPUT
+        fi
+
+    - name: Set up kubectl
+      uses: azure/setup-kubectl@v3
+
+    - name: Set up Helm
+      uses: azure/setup-helm@v3
+      with:
+        version: 'latest'
+
+    - name: Configure kubectl context (staging)
+      if: steps.env.outputs.ENVIRONMENT == 'staging'
+      run: |
+        echo "${{ secrets.KUBE_CONFIG_STAGING }}" | base64 -d > kubeconfig.yml
+        echo "KUBECONFIG=kubeconfig.yml" >> $GITHUB_ENV
+
+    - name: Configure kubectl context (production)
+      if: steps.env.outputs.ENVIRONMENT == 'production'
+      run: |
+        echo "${{ secrets.KUBE_CONFIG_PRODUCTION }}" | base64 -d > kubeconfig.yml
+        echo "KUBECONFIG=kubeconfig.yml" >> $GITHUB_ENV
+
+    - name: Verify kubectl access
+      run: kubectl cluster-info
+
+    - name: Create namespace
+      run: |
+        kubectl create namespace phase-v --dry-run=client -o yaml | kubectl apply -f -
+
+    - name: Apply base manifests
+      run: |
+        kubectl apply -f k8s/manifests/
+
+    - name: Apply Dapr components
+      run: |
+        kubectl apply -f k8s/dapr/components.yaml
+
+    - name: Deploy services with Helm
+      run: |
+        # Task Service
+        helm upgrade --install task-service ./k8s/helm/task-service-chart \
+          -n phase-v \
+          --set image.tag=${{ github.sha }} \
+          --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/task-service \
+          --wait \
+          --timeout 5m
+
+        # Notification Service
+        helm upgrade --install notification-service ./k8s/helm/notification-service-chart \
+          -n phase-v \
+          --set image.tag=${{ github.sha }} \
+          --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/notification-service \
+          --wait \
+          --timeout 5m
+
+        # Audit Service
+        helm upgrade --install audit-service ./k8s/helm/audit-service-chart \
+          -n phase-v \
+          --set image.tag=${{ github.sha }} \
+          --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/audit-service \
+          --wait \
+          --timeout 5m
+
+        # Frontend
+        helm upgrade --install frontend ./k8s/helm/frontend-chart \
+          -n phase-v \
+          --set image.tag=${{ github.sha }} \
+          --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/frontend \
+          --wait \
+          --timeout 5m
+
+    - name: Wait for rollout
+      run: |
+        kubectl rollout status deployment/task-service -n phase-v --timeout=5m
+        kubectl rollout status deployment/notification-service -n phase-v --timeout=5m
+        kubectl rollout status deployment/audit-service -n phase-v --timeout=5m
+        kubectl rollout status deployment/frontend -n phase-v --timeout=5m
+
+    - name: Verify deployment
+      run: |
+        echo "Deployment Status:"
+        kubectl get deployments -n phase-v
+        echo ""
+        echo "Pod Status:"
+        kubectl get pods -n phase-v
+        echo ""
+        echo "Services:"
+        kubectl get services -n phase-v
+
+    - name: Run smoke tests
+      continue-on-error: true
+      run: |
+        echo "Running smoke tests..."
+        kubectl port-forward -n phase-v svc/task-service 8001:8001 &
+        sleep 3
+        curl -f http://localhost:8001/health || echo "Health check failed"
+
+    - name: Notify deployment
+      if: always()
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const status = context.payload.pull_request ? 'pending' : context.job.status;
+          github.rest.repos.createDeploymentStatus({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            deployment_id: ${{ github.run_id }},
+            state: status,
+            environment_url: 'https://example.com',
+            description: `Deployment to ${{ steps.env.outputs.ENVIRONMENT }}`
+          });

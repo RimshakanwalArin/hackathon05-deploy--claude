@@ -1,0 +1,19 @@
+apiVersion: v2
+name: frontend
+description: Frontend Service - Next.js React application for task management UI
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+keywords:
+  - frontend
+  - ui
+  - nextjs
+
+home: https://github.com/anthropics/phase-v-advanced
+sources:
+  - https://github.com/anthropics/phase-v-advanced
+
+maintainers:
+  - name: Phase V Team
+    email: team@example.com
