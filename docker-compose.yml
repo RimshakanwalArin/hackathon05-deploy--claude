@@ -1,0 +1,137 @@
+version: '3.8'
+
+# Phase V Advanced Cloud Deployment - Local Development Environment
+# Includes: PostgreSQL, Kafka (Redpanda), Dapr sidecars
+
+services:
+  # ==== PostgreSQL Database ====
+  postgres:
+    image: postgres:16-alpine
+    container_name: phase-v-postgres
+    environment:
+      POSTGRES_DB: neondb
+      POSTGRES_USER: neondb_owner
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./config/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neondb_owner"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - phase-v-network
+
+  # ==== Kafka (Redpanda) ====
+  redpanda:
+    image: docker.redpanda.com/redpanda:latest
+    container_name: phase-v-kafka
+    command:
+      - redpanda
+      - start
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr internal://redpanda:8082,external://localhost:18082
+    ports:
+      - "19092:19092"
+      - "18082:18082"
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - phase-v-network
+
+  # ==== Dapr Placement Service ====
+  # Required for local Dapr development
+  placement:
+    image: daprio/dapr:1.13.0
+    command: ["./placement", "-port", "50005"]
+    container_name: phase-v-placement
+    ports:
+      - "50005:50005"
+    networks:
+      - phase-v-network
+
+  # ==== Task Service (Placeholder for Phase 2) ====
+  # Uncomment after Task Service is implemented
+  # task-service:
+  #   build:
+  #     context: ./services/task-service
+  #     dockerfile: Dockerfile
+  #   container_name: phase-v-task-service
+  #   environment:
+  #     - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
+  #     - KAFKA_BROKERS=redpanda:9092
+  #     - DAPR_HOST=localhost
+  #     - DAPR_PORT=3500
+  #   ports:
+  #     - "8001:8001"
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redpanda:
+  #       condition: service_healthy
+  #   networks:
+  #     - phase-v-network
+
+  # ==== Notification Service (Placeholder for Phase 2) ====
+  # Uncomment after Notification Service is implemented
+  # notification-service:
+  #   build:
+  #     context: ./services/notification-service
+  #     dockerfile: Dockerfile
+  #   container_name: phase-v-notification-service
+  #   environment:
+  #     - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
+  #     - KAFKA_BROKERS=redpanda:9092
+  #     - DAPR_HOST=localhost
+  #     - DAPR_PORT=3500
+  #   ports:
+  #     - "8002:8002"
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redpanda:
+  #       condition: service_healthy
+  #   networks:
+  #     - phase-v-network
+
+  # ==== Audit Service (Placeholder for Phase 2) ====
+  # Uncomment after Audit Service is implemented
+  # audit-service:
+  #   build:
+  #     context: ./services/audit-service
+  #     dockerfile: Dockerfile
+  #   container_name: phase-v-audit-service
+  #   environment:
+  #     - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
+  #     - KAFKA_BROKERS=redpanda:9092
+  #     - DAPR_HOST=localhost
+  #     - DAPR_PORT=3500
+  #   ports:
+  #     - "8003:8003"
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redpanda:
+  #       condition: service_healthy
+  #   networks:
+  #     - phase-v-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redpanda_data:
+    driver: local
+
+networks:
+  phase-v-network:
+    driver: bridge

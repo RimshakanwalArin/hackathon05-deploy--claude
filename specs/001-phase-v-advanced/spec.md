@@ -15,7 +15,7 @@ Sarah is a freelancer who manages multiple projects. She needs to quickly create
 
 **Why this priority**: Task creation and management is the core feature; without this, the system provides no value. This is the MVP baseline.
 
-**Independent Test**: Can be fully tested by: create a task → view task → update task → delete task with current time and date  → Remamber → Search files → Filter . Delivers: functional task management system that users can immediately use for organizing work.
+**Independent Test**: Can be fully tested by: create a task → view task → update task → delete task with current time and date  →  reminders → Search files → Filter . Delivers: functional task management system that users can immediately use for organizing work.
 
 **Acceptance Scenarios**:
 
