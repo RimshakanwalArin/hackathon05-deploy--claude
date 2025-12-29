@@ -1,0 +1,65 @@
+# [T016] Kafka Topic: audit-events
+# Audit trail events for compliance and debugging
+
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: audit-events
+  namespace: kafka
+spec:
+  partitions: 2
+  replicationFactor: 3
+  config:
+    # Long retention for compliance (1 year)
+    retention.ms: 31536000000  # 365 days
+    retention.bytes: -1
+
+    # Compression - high compression for large volume
+    compression.type: snappy
+
+    # Durability - highest priority for audit logs
+    min.insync.replicas: 3  # All replicas must be in sync
+
+    # Performance - optimize for write throughput
+    segment.ms: 86400000  # 1 day segments
+    segment.bytes: 2147483648  # 2 GB (large for audit volume)
+
+    # Cleanup Policy - immutable audit logs
+    cleanup.policy: delete
+
+    # Message Format
+    message.format.version: "3.0"
+
+    # Offsets
+    log.retention.check.interval.ms: 300000
+
+    # Replicas - strict policy for audit logs
+    unclean.leader.election.enable: false
+    min.insync.replicas: 3
+
+    # Log compaction for deduplication
+    log.compaction.enabled: true
+    log.compaction.delay.ms: 2592000000  # Compact after 30 days
+
+    # Follower sync settings
+    replica.fetch.min.bytes: 1
+    replica.socket.receive.buffer.bytes: 65536
+
+    # Leader failover
+    leader.imbalance.check.interval.seconds: 300
+    leader.imbalance.per.broker.percentage: 10
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: audit-events-config
+  namespace: default
+data:
+  topic.name: "audit-events"
+  partitions: "2"
+  replication-factor: "3"
+  retention.ms: "31536000000"
+  compression.type: "snappy"
+  min.insync.replicas: "3"
+  log.compaction.enabled: "true"

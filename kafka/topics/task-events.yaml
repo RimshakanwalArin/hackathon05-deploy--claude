@@ -1,0 +1,56 @@
+# [T016] Kafka Topic: task-events
+# Task lifecycle events (created, completed, archived, deleted)
+
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: task-events
+  namespace: kafka
+spec:
+  partitions: 4
+  replicationFactor: 3
+  config:
+    # Retention Policy
+    retention.ms: 604800000  # 7 days
+    retention.bytes: -1  # Unlimited (use time-based retention)
+
+    # Compression
+    compression.type: snappy
+
+    # Durability
+    min.insync.replicas: 2  # Require 2 replicas in sync before ack
+
+    # Performance
+    segment.ms: 86400000  # 1 day segments
+    segment.bytes: 1073741824  # 1 GB
+
+    # Cleanup Policy
+    cleanup.policy: delete  # Delete old messages after retention
+
+    # Message Format
+    message.format.version: "3.0"
+
+    # Offsets
+    log.retention.check.interval.ms: 300000  # Check retention every 5 minutes
+
+    # Replicas
+    unclean.leader.election.enable: false  # Don't elect unclean leaders
+
+    # Followers
+    replica.fetch.min.bytes: 1
+    replica.socket.receive.buffer.bytes: 65536
+
+---
+# Local development: topic definition without Strimzi operator
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: task-events-config
+  namespace: default
+data:
+  topic.name: "task-events"
+  partitions: "4"
+  replication-factor: "3"
+  retention.ms: "604800000"
+  compression.type: "snappy"
+  min.insync.replicas: "2"

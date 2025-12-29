@@ -1,0 +1,56 @@
+# [T016] Kafka Topic: task-updates
+# Task property updates (title, description, priority, due date changes)
+
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: task-updates
+  namespace: kafka
+spec:
+  partitions: 4
+  replicationFactor: 3
+  config:
+    # Retention Policy
+    retention.ms: 604800000  # 7 days
+    retention.bytes: -1
+
+    # Compression
+    compression.type: snappy
+
+    # Durability
+    min.insync.replicas: 2
+
+    # Performance
+    segment.ms: 86400000  # 1 day segments
+    segment.bytes: 1073741824  # 1 GB
+
+    # Cleanup Policy
+    cleanup.policy: delete
+
+    # Message Format
+    message.format.version: "3.0"
+
+    # Offsets
+    log.retention.check.interval.ms: 300000
+
+    # Replicas
+    unclean.leader.election.enable: false
+
+    # For fine-grained tracking of property changes
+    log.compaction.enabled: true
+    log.compaction.delay.ms: 604800000  # Compact after 7 days
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: task-updates-config
+  namespace: default
+data:
+  topic.name: "task-updates"
+  partitions: "4"
+  replication-factor: "3"
+  retention.ms: "604800000"
+  compression.type: "snappy"
+  min.insync.replicas: "2"
+  log.compaction.enabled: "true"

@@ -1,0 +1,60 @@
+# [T016] Kafka Topic: reminders
+# Reminder notifications (created, sent, dismissed)
+
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: reminders
+  namespace: kafka
+spec:
+  partitions: 3
+  replicationFactor: 3
+  config:
+    # Retention Policy - shorter than task events
+    retention.ms: 259200000  # 3 days (reminders are time-sensitive)
+    retention.bytes: -1
+
+    # Compression
+    compression.type: snappy
+
+    # Durability
+    min.insync.replicas: 2
+
+    # Performance - faster flush for time-sensitive messages
+    segment.ms: 43200000  # 12 hour segments
+    segment.bytes: 536870912  # 512 MB
+
+    # Cleanup Policy
+    cleanup.policy: delete
+
+    # Message Format
+    message.format.version: "3.0"
+
+    # Offsets
+    log.retention.check.interval.ms: 300000
+
+    # Replicas
+    unclean.leader.election.enable: false
+
+    # For reminder scheduling, we may want log compaction
+    log.compaction.enabled: true
+    log.compaction.delay.ms: 259200000  # Compact after 3 days
+
+    # Reminder scheduling is time-critical
+    fetch.min.bytes: 1
+    fetch.max.wait.ms: 500  # Don't wait too long
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reminders-config
+  namespace: default
+data:
+  topic.name: "reminders"
+  partitions: "3"
+  replication-factor: "3"
+  retention.ms: "259200000"
+  compression.type: "snappy"
+  min.insync.replicas: "2"
+  log.compaction.enabled: "true"
