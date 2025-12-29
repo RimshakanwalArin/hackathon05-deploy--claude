@@ -1,0 +1,15 @@
+# [T008] Grafana Dashboards Configuration
+# Configures dashboard provisioning for Grafana
+
+apiVersion: 1
+
+providers:
+  - name: 'Phase V Dashboards'
+    orgId: 1
+    folder: 'Phase V'
+    type: file
+    disableDeletion: false
+    editable: true
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards

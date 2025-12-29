@@ -1,0 +1,17 @@
+# [T008] Grafana DataSources Configuration
+# Configures Prometheus as data source for Grafana
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    url: http://prometheus:9090
+    access: proxy
+    isDefault: true
+    editable: true
+    jsonData:
+      timeInterval: 15s
+      maxLines: 1000
+      queryTimeout: 60s
+    version: 1

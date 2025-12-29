@@ -1,0 +1,87 @@
+# [T008] AlertManager Configuration
+# Alert routing and notification management for Phase V
+
+global:
+  resolve_timeout: 5m
+  slack_api_url: ""  # Set via environment variable in production
+
+route:
+  receiver: 'default'
+  group_by: ['alertname', 'cluster', 'service']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+
+  routes:
+    # Critical alerts
+    - match:
+        severity: critical
+      receiver: 'critical'
+      group_wait: 0s
+      group_interval: 5m
+      repeat_interval: 1h
+
+    # Warning alerts
+    - match:
+        severity: warning
+      receiver: 'warning'
+      group_wait: 1m
+      group_interval: 10m
+      repeat_interval: 6h
+
+    # SLO violations
+    - match:
+        type: slo
+      receiver: 'slo'
+      group_wait: 5m
+      group_interval: 30m
+      repeat_interval: 2h
+
+receivers:
+  - name: 'default'
+    slack_configs:
+      - channel: '#alerts-phase-v'
+        title: '{{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+        send_resolved: true
+
+  - name: 'critical'
+    slack_configs:
+      - channel: '#alerts-critical'
+        title: 'CRITICAL: {{ .GroupLabels.alertname }}'
+        text: 'Service: {{ .GroupLabels.service }}\n{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+        send_resolved: true
+        color: 'danger'
+    pagerduty_configs:
+      - service_key: ''  # Set in production
+
+  - name: 'warning'
+    slack_configs:
+      - channel: '#alerts-phase-v'
+        title: 'WARNING: {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+        send_resolved: true
+        color: 'warning'
+
+  - name: 'slo'
+    slack_configs:
+      - channel: '#alerts-slo'
+        title: 'SLO Violation: {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+        send_resolved: true
+        color: 'warning'
+
+inhibit_rules:
+  # Inhibit warning alerts if critical alert is firing
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'cluster', 'service']
+
+  # Don't alert on warning if already resolved
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'critical'
+    equal: ['alertname', 'cluster', 'service']

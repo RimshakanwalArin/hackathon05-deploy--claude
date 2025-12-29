@@ -1,0 +1,109 @@
+# [T008] Prometheus Alert Rules
+# Alert definitions for Phase V services
+
+groups:
+  - name: phase_v_alerts
+    interval: 15s
+    rules:
+      # Service Health Alerts
+      - alert: ServiceDown
+        expr: up{job=~"task-service|notification-service|audit-service"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "{{ $labels.job }} is down"
+          description: "{{ $labels.job }} has been unreachable for more than 1 minute"
+
+      - alert: ServiceHighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "{{ $labels.job }} high error rate"
+          description: "{{ $labels.job }} has error rate above 5% (current: {{ $value | humanizePercentage }})"
+
+      # Performance Alerts
+      - alert: ServiceHighLatency
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "{{ $labels.job }} high latency"
+          description: "{{ $labels.job }} p95 latency is {{ $value | humanizeDuration }} (threshold: 1s)"
+
+      - alert: ServiceRequestQueueBuildup
+        expr: rate(http_requests_total[5m]) > 100
+        for: 10m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "{{ $labels.job }} high request rate"
+          description: "{{ $labels.job }} processing > 100 requests/sec"
+
+      # Resource Alerts
+      - alert: PrometheusHighMemoryUsage
+        expr: process_resident_memory_bytes{job="prometheus"} / 1024 / 1024 > 500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus high memory usage"
+          description: "Prometheus memory usage is {{ $value | humanize }}MB"
+
+      - alert: PrometheusChunksPersistenceFailures
+        expr: increase(prometheus_tsdb_checkpoint_creations_failed_total[15m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus checkpoint creation failed"
+          description: "Prometheus failed to create checkpoints, data loss may occur"
+
+      # Kubernetes Alerts
+      - alert: KubernetesNodeNotReady
+        expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kubernetes node not ready"
+          description: "Node {{ $labels.node }} is not ready"
+
+      - alert: KubernetesPodCrashLooping
+        expr: rate(kube_pod_container_status_restarts_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kubernetes pod crash looping"
+          description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} is crash looping"
+
+  - name: slo_alerts
+    interval: 30s
+    rules:
+      # SLO Monitoring
+      - alert: ServiceAvailabilityBelowSLO
+        expr: (1 - (rate(http_requests_total{status!~"5.."}[1h]) / rate(http_requests_total[1h]))) < 0.99
+        for: 15m
+        labels:
+          severity: warning
+          type: slo
+        annotations:
+          summary: "Service availability below SLO"
+          description: "{{ $labels.job }} availability is {{ $value | humanizePercentage }} (SLO: 99%)"
+
+      - alert: ServiceLatencySLOViolation
+        expr: histogram_quantile(0.99, rate(http_request_duration_seconds_bucket[5m])) > 2
+        for: 10m
+        labels:
+          severity: warning
+          type: slo
+        annotations:
+          summary: "Service latency SLO violation"
+          description: "{{ $labels.job }} p99 latency is {{ $value | humanizeDuration }} (SLO: 2s)"
