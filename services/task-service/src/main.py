@@ -11,12 +11,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_client import Counter, Histogram, make_wsgi_app
 
-from config import get_settings
-from database import init_db, close_db
+from .config import get_settings
+from .database import init_db, close_db
 
 # Import shared models
 import sys
-sys.path.insert(0, "../shared")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "shared"))
 from models.schemas import ErrorResponse, HealthCheckResponse, ReadinessResponse
 
 logger = logging.getLogger(__name__)
