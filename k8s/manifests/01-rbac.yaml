@@ -1,0 +1,120 @@
+---
+# Phase V Advanced Cloud Deployment - RBAC Configuration
+
+# ServiceAccount for Phase V services
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: phase-v-app
+  namespace: phase-v
+  labels:
+    app: phase-v
+
+---
+# ClusterRole for Dapr and service-to-service communication
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: phase-v-dapr
+rules:
+- apiGroups: ["dapr.io"]
+  resources: ["components", "configurations", "subscriptions"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["services"]
+  verbs: ["get", "list"]
+
+---
+# ClusterRoleBinding for Dapr
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: phase-v-dapr-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: phase-v-dapr
+subjects:
+- kind: ServiceAccount
+  name: phase-v-app
+  namespace: phase-v
+
+---
+# Role for namespace-scoped operations
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: phase-v-app
+  namespace: phase-v
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get"]
+- apiGroups: [""]
+  resources: ["pods", "pods/log"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["services"]
+  verbs: ["get", "list"]
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["get", "list", "watch"]
+
+---
+# RoleBinding for namespace operations
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: phase-v-app
+  namespace: phase-v
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: phase-v-app
+subjects:
+- kind: ServiceAccount
+  name: phase-v-app
+  namespace: phase-v
+
+---
+# Role for Dapr sidecar injection (admin operations)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: phase-v-admin
+  namespace: phase-v
+rules:
+- apiGroups: [""]
+  resources: ["pods", "pods/log"]
+  verbs: ["*"]
+- apiGroups: ["apps"]
+  resources: ["deployments", "statefulsets", "daemonsets"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["batch"]
+  resources: ["jobs", "cronjobs"]
+  verbs: ["get", "list", "watch"]
+
+---
+# RoleBinding for admin operations
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: phase-v-admin
+  namespace: phase-v
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: phase-v-admin
+subjects:
+- kind: ServiceAccount
+  name: phase-v-app
+  namespace: phase-v

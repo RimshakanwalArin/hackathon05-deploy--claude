@@ -1,0 +1,157 @@
+---
+# Phase V Advanced Cloud Deployment - Dapr Components
+
+# Namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dapr-system
+
+---
+# Pub/Sub: Kafka
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: kafka-pubsub
+  namespace: phase-v
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+  - name: brokers
+    value: "kafka-broker:9092"
+  - name: consumerGroup
+    value: "phase-v-consumer"
+  - name: authType
+    value: "none"
+  - name: maxMessageBytes
+    value: "1000000"
+
+---
+# State: PostgreSQL
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: postgres-state
+  namespace: phase-v
+spec:
+  type: state.postgresql
+  version: v1
+  metadata:
+  - name: connectionString
+    secretKeyRef:
+      name: postgres-secret
+      key: connection-string
+  - name: tableName
+    value: "dapr_state"
+  - name: schemaName
+    value: "public"
+
+---
+# Secrets: Kubernetes Secrets
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: kubernetes-secrets
+  namespace: phase-v
+spec:
+  type: secretstores.kubernetes
+  version: v1
+
+---
+# Bindings: PostgreSQL (for state operations)
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: postgres-binding
+  namespace: phase-v
+spec:
+  type: bindings.postgresql
+  version: v1
+  metadata:
+  - name: connectionString
+    secretKeyRef:
+      name: postgres-secret
+      key: connection-string
+
+---
+# Configuration: API Token
+apiVersion: dapr.io/v1alpha1
+kind: Configuration
+metadata:
+  name: phase-v-config
+  namespace: phase-v
+spec:
+  tracing:
+    samplingRate: "1"
+  logging:
+    level: "info"
+  metrics:
+    enabled: true
+  mtls:
+    enabled: false
+  accessControl:
+    enabled: true
+    policies:
+    - appId: task-service
+      trustDomain: "cluster.local"
+      allowedApiOperations:
+      - name: "/dapr/config"
+        action: allow
+      - name: "/dapr/state/*"
+        action: allow
+    - appId: notification-service
+      trustDomain: "cluster.local"
+      allowedApiOperations:
+      - name: "/dapr/publish/*"
+        action: allow
+      - name: "/dapr/state/*"
+        action: allow
+    - appId: audit-service
+      trustDomain: "cluster.local"
+      allowedApiOperations:
+      - name: "/dapr/state/*"
+        action: allow
+
+---
+# Subscription: task-events
+apiVersion: dapr.io/v1alpha1
+kind: Subscription
+metadata:
+  name: task-events-sub
+  namespace: phase-v
+spec:
+  topic: task-events
+  pubsubname: kafka-pubsub
+  route: /tasks/events
+  scopes:
+  - notification-service
+  - audit-service
+
+---
+# Subscription: reminders
+apiVersion: dapr.io/v1alpha1
+kind: Subscription
+metadata:
+  name: reminders-sub
+  namespace: phase-v
+spec:
+  topic: reminders
+  pubsubname: kafka-pubsub
+  route: /reminders/events
+  scopes:
+  - audit-service
+
+---
+# Subscription: task-updates
+apiVersion: dapr.io/v1alpha1
+kind: Subscription
+metadata:
+  name: task-updates-sub
+  namespace: phase-v
+spec:
+  topic: task-updates
+  pubsubname: kafka-pubsub
+  route: /updates
+  scopes:
+  - frontend

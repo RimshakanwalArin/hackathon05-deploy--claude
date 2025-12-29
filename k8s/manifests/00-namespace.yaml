@@ -1,0 +1,90 @@
+---
+# Phase V Advanced Cloud Deployment - Kubernetes Namespace
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: phase-v
+  labels:
+    name: phase-v
+    environment: development
+
+---
+# Network Policy: Allow all traffic within namespace (for development)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internal
+  namespace: phase-v
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: phase-v
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: phase-v
+  - to:
+    - namespaceSelector: {}
+    ports:
+    - protocol: TCP
+      port: 53
+    - protocol: UDP
+      port: 53
+
+---
+# ResourceQuota: Limit resources in namespace
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: phase-v-quota
+  namespace: phase-v
+spec:
+  hard:
+    requests.cpu: "10"
+    requests.memory: "20Gi"
+    limits.cpu: "20"
+    limits.memory: "40Gi"
+    pods: "100"
+  scopeSelector:
+    matchExpressions:
+    - operator: In
+      scopeName: PriorityClass
+      values: ["default", "high"]
+
+---
+# LimitRange: Default resource limits per pod
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: phase-v-limits
+  namespace: phase-v
+spec:
+  limits:
+  - max:
+      cpu: "4"
+      memory: "8Gi"
+    min:
+      cpu: "100m"
+      memory: "128Mi"
+    default:
+      cpu: "500m"
+      memory: "512Mi"
+    defaultRequest:
+      cpu: "100m"
+      memory: "128Mi"
+    type: Container
+  - max:
+      cpu: "4"
+      memory: "8Gi"
+    min:
+      cpu: "100m"
+      memory: "128Mi"
+    type: Pod
