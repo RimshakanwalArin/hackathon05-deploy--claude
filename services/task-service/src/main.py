@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import Counter, Histogram, make_wsgi_app
 
 from config import get_settings
+from database import init_db, close_db
 
 # Import shared models
 import sys
@@ -53,10 +54,22 @@ async def lifespan(app: FastAPI):
     logger.info(f"Database: {settings.DATABASE_HOST}:{settings.DATABASE_PORT}")
     logger.info(f"Dapr: {settings.DAPR_HOST}:{settings.DAPR_PORT}")
 
+    try:
+        # Initialize database (create tables if not exist)
+        init_db()
+        logger.info("Database initialized successfully")
+    except Exception as e:
+        logger.error(f"Failed to initialize database: {e}")
+        raise
+
     yield
 
     # Shutdown
     logger.info(f"Shutting down {settings.SERVICE_NAME}")
+    try:
+        close_db()
+    except Exception as e:
+        logger.error(f"Error during shutdown: {e}")
 
 
 # ============================================================================
