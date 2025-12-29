@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phase-v.local/schemas/events/reminder-sent.schema.json",
+  "title": "Reminder Sent Event",
+  "description": "Event emitted when a reminder notification is sent",
+  "type": "object",
+  "required": [
+    "reminder_id",
+    "task_id",
+    "channel",
+    "sent_at"
+  ],
+  "properties": {
+    "reminder_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9-]{36}$",
+      "description": "Unique identifier for the reminder (UUID v4)"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9-]{36}$",
+      "description": "Associated task ID"
+    },
+    "channel": {
+      "type": "string",
+      "enum": ["email", "push", "sms", "in_app"],
+      "description": "Notification channel used"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp when reminder was sent"
+    },
+    "recipient": {
+      "type": "string",
+      "description": "Recipient address/identifier (email, push token, phone, etc.)"
+    },
+    "delivery_status": {
+      "type": "string",
+      "enum": ["pending", "sent", "failed"],
+      "description": "Delivery status"
+    }
+  },
+  "additionalProperties": false
+}

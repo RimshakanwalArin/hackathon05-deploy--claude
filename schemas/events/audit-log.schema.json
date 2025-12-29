@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phase-v.local/schemas/events/audit-log.schema.json",
+  "title": "Audit Log Event",
+  "description": "Event emitted for audit trail logging and compliance tracking",
+  "type": "object",
+  "required": [
+    "action",
+    "resource_type",
+    "resource_id"
+  ],
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["create", "read", "update", "delete", "export", "access", "permission_change"],
+      "description": "Type of action performed"
+    },
+    "resource_type": {
+      "type": "string",
+      "enum": ["task", "reminder", "tag", "user", "system"],
+      "description": "Type of resource affected"
+    },
+    "resource_id": {
+      "type": "string",
+      "description": "Identifier of the affected resource"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["success", "failure", "warning"],
+      "description": "Action status"
+    },
+    "details": {
+      "type": ["object", "null"],
+      "description": "Additional action details (fields changed, values, etc.)"
+    },
+    "error_message": {
+      "type": ["string", "null"],
+      "maxLength": 1000,
+      "description": "Error message if action failed"
+    },
+    "target_user": {
+      "type": ["string", "null"],
+      "pattern": "^[a-zA-Z0-9_-]{1,255}$",
+      "description": "User affected by action (if different from actor)"
+    },
+    "ip_address": {
+      "type": ["string", "null"],
+      "description": "IP address from which action originated"
+    },
+    "session_id": {
+      "type": ["string", "null"],
+      "description": "Session identifier"
+    }
+  },
+  "additionalProperties": false
+}

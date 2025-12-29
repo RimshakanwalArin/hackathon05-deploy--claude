@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phase-v.local/schemas/events/tag-deleted.schema.json",
+  "title": "Tag Deleted Event",
+  "description": "Event emitted when a tag is deleted",
+  "type": "object",
+  "required": [
+    "tag_id",
+    "name",
+    "deleted_at"
+  ],
+  "properties": {
+    "tag_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9-]{36}$",
+      "description": "Unique identifier for the tag (UUID v4)"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Tag name"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp when tag was deleted"
+    },
+    "affected_tasks_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of tasks that were tagged with this tag"
+    }
+  },
+  "additionalProperties": false
+}

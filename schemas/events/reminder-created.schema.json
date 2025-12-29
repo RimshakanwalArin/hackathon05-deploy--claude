@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phase-v.local/schemas/events/reminder-created.schema.json",
+  "title": "Reminder Created Event",
+  "description": "Event emitted when a new reminder is created",
+  "type": "object",
+  "required": [
+    "reminder_id",
+    "task_id",
+    "remind_at"
+  ],
+  "properties": {
+    "reminder_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9-]{36}$",
+      "description": "Unique identifier for the reminder (UUID v4)"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9-]{36}$",
+      "description": "Associated task ID"
+    },
+    "remind_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp for when reminder should trigger"
+    },
+    "channel": {
+      "type": "string",
+      "enum": ["email", "push", "sms", "in_app"],
+      "description": "Notification channel"
+    },
+    "message": {
+      "type": ["string", "null"],
+      "maxLength": 1000,
+      "description": "Custom reminder message"
+    },
+    "recurrence": {
+      "type": ["object", "null"],
+      "description": "Recurrence rule if applicable"
+    }
+  },
+  "additionalProperties": false
+}

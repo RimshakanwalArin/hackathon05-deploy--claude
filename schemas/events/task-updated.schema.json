@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phase-v.local/schemas/events/task-updated.schema.json",
+  "title": "Task Updated Event",
+  "description": "Event emitted when a task property is updated",
+  "type": "object",
+  "required": [
+    "task_id",
+    "updated_fields"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9-]{36}$",
+      "description": "Unique identifier for the task (UUID v4)"
+    },
+    "updated_fields": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Map of field names to new values",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "description": {
+          "type": ["string", "null"],
+          "maxLength": 5000
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "urgent"]
+        },
+        "due_date": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "completed", "archived"]
+        },
+        "assigned_to": {
+          "type": ["string", "null"],
+          "pattern": "^[a-zA-Z0-9_-]{1,255}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "previous_values": {
+      "type": ["object", "null"],
+      "description": "Previous values for audit trail (optional)"
+    }
+  },
+  "additionalProperties": false
+}

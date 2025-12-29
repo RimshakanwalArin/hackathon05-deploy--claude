@@ -1,0 +1,102 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phase-v.local/schemas/events/event-envelope.schema.json",
+  "title": "Event Envelope",
+  "description": "Base envelope for all Phase V events - provides versioning, tracing, and metadata",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "version",
+    "timestamp",
+    "source_service",
+    "aggregate_id",
+    "user_id",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9-]{36}$",
+      "description": "Unique event identifier (UUID v4)"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "task.created",
+        "task.updated",
+        "task.completed",
+        "task.archived",
+        "task.deleted",
+        "reminder.created",
+        "reminder.sent",
+        "reminder.dismissed",
+        "tag.created",
+        "tag.deleted",
+        "task.tagged",
+        "task.untagged",
+        "audit.log"
+      ],
+      "description": "Type of event"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
+      "description": "Event schema version (semver: 1.0, 1.1.0, etc.)"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp when event occurred"
+    },
+    "source_service": {
+      "type": "string",
+      "enum": ["task-service", "notification-service", "audit-service"],
+      "description": "Service that originated the event"
+    },
+    "aggregate_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9-]{36}$",
+      "description": "ID of affected aggregate (task_id, reminder_id, etc.)"
+    },
+    "aggregate_type": {
+      "type": "string",
+      "enum": ["task", "reminder", "tag", "user"],
+      "description": "Type of aggregate affected"
+    },
+    "user_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,255}$",
+      "description": "User who triggered the event"
+    },
+    "correlation_id": {
+      "type": ["string", "null"],
+      "description": "Trace ID for distributed tracing"
+    },
+    "causation_id": {
+      "type": ["string", "null"],
+      "description": "ID of event that caused this event (for event chains)"
+    },
+    "data": {
+      "type": "object",
+      "description": "Event-specific payload"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional metadata (ip_address, user_agent, etc.)",
+      "properties": {
+        "ip_address": {
+          "type": ["string", "null"],
+          "pattern": "^(\\d{1,3}\\.){3}\\d{1,3}$|^[a-f0-9:]+$|null"
+        },
+        "user_agent": {
+          "type": ["string", "null"]
+        },
+        "request_id": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}
