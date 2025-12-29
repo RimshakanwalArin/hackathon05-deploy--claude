@@ -1,0 +1,86 @@
+# [T015] Dapr PubSub Component Configuration
+# Kafka-based publish/subscribe component for event-driven architecture
+
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: phase-v-pubsub
+  namespace: dapr-system
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    # Kafka broker addresses
+    - name: brokers
+      value: "kafka-broker-1:9092,kafka-broker-2:9092,kafka-broker-3:9092"
+
+    # Authentication (optional)
+    - name: authRequired
+      value: "false"
+    - name: saslUsername
+      value: ""
+    - name: saslPassword
+      value: ""
+    - name: saslMechanism
+      value: "PLAIN"
+
+    # Consumer group configuration
+    - name: consumerGroup
+      value: "phase-v-services"  # Shared consumer group for load balancing
+
+    # Producer configuration
+    - name: compression
+      value: "snappy"  # Compression for network efficiency
+    - name: acks
+      value: "all"  # Wait for all replicas (high durability)
+
+    # Offset tracking
+    - name: initialOffset
+      value: "newest"  # Start from latest offset on first run
+    - name: disableTopicValidation
+      value: "false"  # Validate topic exists
+
+    # Connection settings
+    - name: clientID
+      value: "dapr-phase-v"
+    - name: version
+      value: "3.0.0"  # Kafka broker version
+
+    # Session and heartbeat
+    - name: sessionTimeout
+      value: "20s"
+    - name: rebalanceTimeout
+      value: "60s"
+
+---
+# This is for local Docker Compose - simplified configuration
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: phase-v-pubsub-local
+  namespace: default
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    # Local Kafka for development
+    - name: brokers
+      value: "kafka:9092"
+
+    - name: authRequired
+      value: "false"
+
+    - name: consumerGroup
+      value: "phase-v-local"
+
+    - name: compression
+      value: "snappy"
+
+    - name: acks
+      value: "all"
+
+    - name: initialOffset
+      value: "newest"
+
+    - name: disableTopicValidation
+      value: "false"

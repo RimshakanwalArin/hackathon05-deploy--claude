@@ -1,0 +1,60 @@
+# [T015] Dapr State Store Component Configuration
+# PostgreSQL state store for Task Service state management
+
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: phase-v-state
+  namespace: dapr-system
+spec:
+  type: state.postgresql
+  version: v1
+  metadata:
+    # PostgreSQL connection
+    - name: connectionString
+      value: "host=postgres port=5432 user=postgres password=postgres dbname=phase_v_state sslmode=disable"
+
+    # Table configuration
+    - name: tableName
+      value: "dapr_state"
+
+    # State management options
+    - name: schemaName
+      value: "public"
+
+    # Connection pool
+    - name: maxConnections
+      value: "10"
+    - name: connectionMaxIdleTime
+      value: "5m"
+
+    # Cleanup expired state (Dapr TTL)
+    - name: cleanupInterval
+      value: "1h"
+
+---
+# Local Docker Compose configuration
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: phase-v-state-local
+  namespace: default
+spec:
+  type: state.postgresql
+  version: v1
+  metadata:
+    # Local PostgreSQL connection string
+    - name: connectionString
+      value: "host=postgres port=5432 user=postgres password=postgres dbname=phase_v_state sslmode=disable"
+
+    - name: tableName
+      value: "dapr_state"
+
+    - name: schemaName
+      value: "public"
+
+    - name: maxConnections
+      value: "5"
+
+    - name: connectionMaxIdleTime
+      value: "5m"

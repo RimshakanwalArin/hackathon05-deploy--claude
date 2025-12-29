@@ -1,0 +1,47 @@
+# [T015] Dapr Configuration
+# Global Dapr runtime configuration for Phase V services
+
+apiVersion: dapr.io/v1alpha1
+kind: Configuration
+metadata:
+  name: daprConfig
+spec:
+  tracing:
+    samplingRate: "1"
+    zipkin:
+      endpointAddress: "http://zipkin:9411/api/v2/spans"
+
+  logging:
+    level: debug
+    format: json
+
+  httpPipeline:
+    handlers:
+      - name: oauth2proxy
+        type: middleware.http.oauth2proxy
+      - name: uppercase
+        type: middleware.http.uppercase
+
+  apiLogging: true
+  mtls:
+    enabled: false  # Disable mTLS for local development
+    allowedClockSkew: 15s
+    tokenTTL: 15m
+    workloadCertTTL: 24h
+
+  secrets:
+    scopes:
+      - storeName: localsecrets
+        defaultAccess: allow
+
+  accessControl:
+    defaultAction: allow
+    trustDomain: localhost
+
+  features:
+    - name: StateManagement
+      enabled: true
+    - name: Pubsub
+      enabled: true
+    - name: ServiceInvocation
+      enabled: true
