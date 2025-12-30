@@ -1,7 +1,7 @@
 // [T027] Notification Container Component
 // Displays global notifications/toasts
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useNotifications } from '@/context';
 
 export function NotificationContainer() {

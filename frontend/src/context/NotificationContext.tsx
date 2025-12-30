@@ -43,7 +43,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 
     // Auto-dismiss if duration is set
     if (toast.duration && toast.duration > 0) {
-      const timeout = setTimeout(() => {
+      setTimeout(() => {
         removeNotification(id);
       }, toast.duration);
 

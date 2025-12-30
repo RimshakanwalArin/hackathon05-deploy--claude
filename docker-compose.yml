@@ -25,27 +25,37 @@ services:
     networks:
       - phase-v-network
 
-  # ==== Kafka (Redpanda) ====
-  redpanda:
-    image: docker.redpanda.com/redpanda:latest
+  # ==== Kafka (Confluent) ====
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
     container_name: phase-v-kafka
-    command:
-      - redpanda
-      - start
-      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
-      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
-      - --pandaproxy-addr internal://0.0.0.0:8082,external://0.0.0.0:18082
-      - --advertise-pandaproxy-addr internal://redpanda:8082,external://localhost:18082
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
     ports:
-      - "19092:19092"
-      - "18082:18082"
-    volumes:
-      - redpanda_data:/var/lib/redpanda/data
+      - "9092:9092"
     healthcheck:
-      test: ["CMD", "rpk", "cluster", "info"]
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - phase-v-network
+
+  # ==== Zookeeper (required for Kafka) ====
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: phase-v-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    ports:
+      - "2181:2181"
     networks:
       - phase-v-network
 
@@ -128,8 +138,6 @@ services:
 
 volumes:
   postgres_data:
-    driver: local
-  redpanda_data:
     driver: local
 
 networks:

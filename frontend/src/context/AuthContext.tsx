@@ -2,7 +2,7 @@
 // Manages user authentication state globally
 
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
-import { User, AuthState, ErrorResponse } from '@/types';
+import { AuthState } from '@/types';
 
 interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<void>;
@@ -24,11 +24,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     error: null,
   });
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (_email: string, _password: string) => {
     setAuthState((prev) => ({ ...prev, isLoading: true, error: null }));
     try {
       // TODO: Implement actual login API call
-      // const response = await loginApi(email, password);
+      // const response = await loginApi(_email, _password);
       // setAuthState((prev) => ({
       //   ...prev,
       //   user: response.user,

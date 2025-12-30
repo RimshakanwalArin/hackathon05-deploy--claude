@@ -1,7 +1,7 @@
 // [T025] useLocalStorage Hook
 // Custom hook for managing localStorage state
 
-import { useState, useEffect, Dispatch, SetStateAction } from 'react';
+import { useState, Dispatch, SetStateAction } from 'react';
 
 /**
  * Hook for managing state with localStorage persistence

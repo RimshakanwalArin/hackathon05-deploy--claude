@@ -38,6 +38,7 @@ export interface Task {
   due_date?: string;
   priority: TaskPriority;
   status: TaskStatus;
+  reminder_time?: string; // HH:MM format
   created_at: string;
   updated_at: string;
   deleted_at?: string;
@@ -50,6 +51,7 @@ export interface TaskCreateRequest {
   description?: string;
   due_date?: string;
   priority?: TaskPriority;
+  reminder_time?: string; // HH:MM format
 }
 
 export interface TaskUpdateRequest {
@@ -57,6 +59,7 @@ export interface TaskUpdateRequest {
   description?: string;
   due_date?: string;
   priority?: TaskPriority;
+  reminder_time?: string; // HH:MM format
   status?: TaskStatus;
 }
 

@@ -1,13 +1,12 @@
 // [T007] useTasks Hook
 // Custom React hook for task management state and operations
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { daprApiClient } from '@/api/client';
 import {
   Task,
   TaskCreateRequest,
   TaskUpdateRequest,
-  TaskListResponse,
   TaskFilterParams,
   ErrorResponse,
 } from '@/types';

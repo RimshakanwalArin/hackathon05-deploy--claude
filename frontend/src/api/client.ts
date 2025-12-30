@@ -1,4 +1,4 @@
-// [T007] Dapr Service Invocation Client
+// [T007] Dapr Service Invocation Client - FIXED
 // Frontend API client for communicating with backend services via Dapr
 
 import axios, { AxiosInstance, AxiosError } from 'axios';
@@ -24,6 +24,7 @@ interface DaprConfig {
 class DaprApiClient {
   private client: AxiosInstance;
   private config: DaprConfig;
+  private defaultUserId: string = '00000000-0000-0000-0000-000000000001'; // Valid UUID format
 
   constructor(config?: Partial<DaprConfig>) {
     this.config = {
@@ -37,7 +38,7 @@ class DaprApiClient {
     };
 
     // Use local API URL for development (rewrites to Dapr)
-    const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+    const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
 
     this.client = axios.create({
       baseURL,
@@ -45,6 +46,7 @@ class DaprApiClient {
       headers: {
         'Content-Type': 'application/json',
         'X-Request-ID': this.generateRequestId(),
+        'X-User-ID': this.defaultUserId, // Add default user ID
       },
     });
 
@@ -52,7 +54,11 @@ class DaprApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError<ErrorResponse>) => {
-        console.error('API Error:', error.response?.data || error.message);
+        console.error('API Error:', {
+          message: error.message,
+          response: error.response?.data,
+          status: error.response?.status,
+        });
         return Promise.reject(error);
       }
     );
@@ -67,7 +73,9 @@ class DaprApiClient {
   // ============================================================================
 
   async createTask(data: TaskCreateRequest): Promise<Task> {
+    console.log('Creating task with data:', data);
     const response = await this.client.post<Task>('/tasks', data);
+    console.log('Task created successfully:', response.data);
     return response.data;
   }
 
@@ -99,19 +107,19 @@ class DaprApiClient {
   // Reminder Service Methods (implemented in Phase 3)
   // ============================================================================
 
-  async createReminder(data: ReminderCreateRequest): Promise<Reminder> {
+  async createReminder(_data: ReminderCreateRequest): Promise<Reminder> {
     throw new Error('Reminders implemented in Phase 3');
   }
 
-  async listReminders(taskId?: string): Promise<Reminder[]> {
+  async listReminders(_taskId?: string): Promise<Reminder[]> {
     throw new Error('Reminders implemented in Phase 3');
   }
 
-  async getReminder(reminderId: string): Promise<Reminder> {
+  async getReminder(_reminderId: string): Promise<Reminder> {
     throw new Error('Reminders implemented in Phase 3');
   }
 
-  async acknowledgeReminder(reminderId: string): Promise<Reminder> {
+  async acknowledgeReminder(_reminderId: string): Promise<Reminder> {
     throw new Error('Reminders implemented in Phase 3');
   }
 
@@ -119,15 +127,15 @@ class DaprApiClient {
   // Audit Service Methods (implemented in Phase 3)
   // ============================================================================
 
-  async getTaskHistory(taskId: string): Promise<any[]> {
+  async getTaskHistory(_taskId: string): Promise<any[]> {
     throw new Error('Audit history implemented in Phase 3');
   }
 
-  async searchAuditLog(query: string): Promise<any[]> {
+  async searchAuditLog(_query: string): Promise<any[]> {
     throw new Error('Audit search implemented in Phase 3');
   }
 
-  async exportAuditLog(format: 'json' | 'csv'): Promise<Blob> {
+  async exportAuditLog(_format: 'json' | 'csv'): Promise<Blob> {
     throw new Error('Audit export implemented in Phase 3');
   }
 }

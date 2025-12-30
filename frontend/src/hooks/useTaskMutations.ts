@@ -3,7 +3,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { daprApiClient } from '@/api/client';
-import { Task, TaskCreateRequest, TaskUpdateRequest } from '@/types';
+import { TaskCreateRequest, TaskUpdateRequest } from '@/types';
 
 const TASKS_QUERY_KEY = 'tasks';
 

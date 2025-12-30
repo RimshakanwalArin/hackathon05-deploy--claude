@@ -3,7 +3,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { daprApiClient } from '@/api/client';
-import { Task, TaskListResponse, TaskFilterParams } from '@/types';
+import { Task, TaskFilterParams } from '@/types';
 
 const TASKS_QUERY_KEY = 'tasks';
 

@@ -1,38 +1,65 @@
-// [T007] Home Page
-// Main task management interface
+// [T007-REDESIGN] Home Page with Smooth Animations
+// Beautiful modern task management interface with SaaS dashboard design and fluid animations
 
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { useTasks } from '@/hooks/useTasks';
 import TaskList from '@/components/TaskList';
-import { Task, TaskCreateRequest, TaskStatus } from '@/types';
+import TaskForm from '@/components/TaskForm';
+import Modal from '@/components/Modal';
+import ErrorAlert from '@/components/ErrorAlert';
+import { Task, TaskStatus } from '@/types';
+import { setReminder, clearReminder, requestNotificationPermission, initializeReminders, storeReminderTime, deleteReminderTime } from '@/services/reminderService';
+import type { TaskFormData } from '@/components/TaskForm';
 
 export default function Home() {
   const { tasks, loading, error, fetchTasks, createTask, updateTask, deleteTask, completeTask, clearError } =
     useTasks();
-  const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState<TaskCreateRequest>({
-    title: '',
-    description: '',
-    priority: 'Medium',
-  });
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
 
-  // Load tasks on mount
+  // Load tasks on mount and initialize reminders
   useEffect(() => {
     fetchTasks();
+    requestNotificationPermission();
+    initializeReminders();
   }, []);
 
-  const handleCreateTask = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Filter tasks based on search query
+  const filteredTasks = tasks.filter((task) => {
+    const query = searchQuery.toLowerCase();
+    return (
+      task.title.toLowerCase().includes(query) ||
+      (task.description && task.description.toLowerCase().includes(query))
+    );
+  });
 
-    if (!formData.title.trim()) {
-      alert('Please enter a task title');
-      return;
-    }
+  const handleCreateTask = async (formData: TaskFormData) => {
+    setIsCreating(true);
+    try {
+      const { reminderTime, ...taskData } = formData;
 
-    const result = await createTask(formData);
-    if (result) {
-      setFormData({ title: '', description: '', priority: 'Medium' });
-      setShowForm(false);
+      // Include reminder_time in task data
+      const taskDataWithReminder = {
+        ...taskData,
+        reminder_time: reminderTime,
+      };
+
+      const result = await createTask(taskDataWithReminder);
+      if (result) {
+        // Store reminder time for display on task card
+        if (reminderTime) {
+          storeReminderTime(result.id, reminderTime);
+          setReminder(result.id, result.title, reminderTime);
+        }
+        setShowCreateModal(false);
+      }
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -44,283 +71,254 @@ export default function Home() {
 
   const handleDeleteTask = async (task: Task) => {
     if (confirm(`Are you sure you want to delete "${task.title}"?`)) {
+      // Clear reminder for this task
+      clearReminder(task.id);
+      deleteReminderTime(task.id);
       await deleteTask(task.id);
     }
   };
 
+  const handleEditClick = (task: Task) => {
+    setEditingTask(task);
+    setShowEditModal(true);
+  };
+
+  const handleUpdateTask = async (formData: TaskFormData) => {
+    if (!editingTask) return;
+
+    setIsUpdating(true);
+    try {
+      const { reminderTime, ...taskData } = formData;
+
+      // Include reminder_time in task data
+      const taskDataWithReminder = {
+        ...taskData,
+        reminder_time: reminderTime,
+      };
+
+      const result = await updateTask(editingTask.id, taskDataWithReminder);
+      if (result) {
+        // Update reminder - clear old and set new if provided
+        clearReminder(editingTask.id);
+        deleteReminderTime(editingTask.id);
+
+        if (reminderTime) {
+          storeReminderTime(result.id, reminderTime);
+          setReminder(result.id, result.title, reminderTime);
+        }
+        setShowEditModal(false);
+        setEditingTask(null);
+      }
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   return (
-    <div className="container">
-      <header className="header">
-        <h1>Task Management</h1>
-        <p>Phase V Advanced Cloud Deployment</p>
-      </header>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
+      {/* Sticky Header with animations */}
+      <motion.header
+        initial={{ y: -100 }}
+        animate={{ y: 0 }}
+        transition={{ duration: 0.5, ease: 'easeOut' }}
+        className="sticky top-0 z-40 border-b border-gray-200 bg-white/80 backdrop-blur-md shadow-sm"
+      >
+        <div className="mx-auto max-w-7xl px-6 py-6">
+          {/* Top row: Title */}
+          <div className="flex items-center justify-between mb-4">
+            {/* Title Section */}
+            <motion.div
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.1, duration: 0.4 }}
+            >
+              <motion.h1
+                className="text-3xl font-bold text-gray-900"
+                initial={{ scale: 0.9 }}
+                animate={{ scale: 1 }}
+                transition={{ delay: 0.2, type: 'spring', stiffness: 260, damping: 20 }}
+              >
+                ✓ Task Management
+              </motion.h1>
+              <motion.p
+                className="mt-1 text-sm text-gray-500"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.3, duration: 0.3 }}
+              >
+                Phase V Advanced Cloud Deployment
+              </motion.p>
+            </motion.div>
 
-      <main className="main">
-        {error && (
-          <div className="error-banner">
-            <p>
-              <strong>Error:</strong> {error.message}
-            </p>
-            <button className="btn-close" onClick={clearError}>
-              ✕
-            </button>
+            {/* Action Buttons */}
+            <motion.div
+              className="flex items-center gap-3"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.2, duration: 0.4 }}
+            >
+              <motion.button
+                onClick={() => fetchTasks()}
+                disabled={loading}
+                whileHover={{ y: -2 }}
+                whileTap={{ y: 0, scale: 0.98 }}
+                className="
+                  rounded-lg border-2 border-gray-300 bg-white px-5 py-2.5
+                  font-semibold text-gray-700 transition-all duration-200
+                  hover:border-gray-400 hover:bg-gray-50 disabled:opacity-60
+                  disabled:cursor-not-allowed
+                "
+              >
+                {loading ? '⟳ Refreshing...' : '⟳ Refresh'}
+              </motion.button>
+
+              <motion.button
+                onClick={() => setShowCreateModal(true)}
+                whileHover={{ y: -2, boxShadow: '0 12px 24px rgba(37, 99, 235, 0.2)' }}
+                whileTap={{ y: 0, scale: 0.98 }}
+                className="
+                  rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white
+                  transition-all duration-200
+                  hover:bg-blue-700
+                "
+              >
+                + New Task
+              </motion.button>
+            </motion.div>
           </div>
-        )}
 
-        <div className="actions">
-          <button
-            className="btn btn-primary"
-            onClick={() => setShowForm(!showForm)}
+          {/* Bottom row: Search bar */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3, duration: 0.3 }}
+            className="flex items-center gap-2"
           >
-            {showForm ? 'Cancel' : 'New Task'}
-          </button>
-          <button
-            className="btn btn-secondary"
-            onClick={() => fetchTasks()}
-            disabled={loading}
-          >
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </button>
-        </div>
-
-        {showForm && (
-          <form className="task-form" onSubmit={handleCreateTask}>
-            <div className="form-group">
-              <label htmlFor="title">Task Title *</label>
-              <input
-                id="title"
-                type="text"
-                placeholder="Enter task title"
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="description">Description</label>
-              <textarea
-                id="description"
-                placeholder="Enter task description (optional)"
-                value={formData.description || ''}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                rows={4}
-              />
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="priority">Priority</label>
-                <select
-                  id="priority"
-                  value={formData.priority || 'Medium'}
-                  onChange={(e) => setFormData({ ...formData, priority: e.target.value as any })}
-                >
-                  <option value="Low">Low</option>
-                  <option value="Medium">Medium</option>
-                  <option value="High">High</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="dueDate">Due Date</label>
-                <input
-                  id="dueDate"
-                  type="date"
-                  value={formData.due_date ? formData.due_date.split('T')[0] : ''}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      due_date: e.target.value ? new Date(e.target.value).toISOString() : undefined,
-                    })
-                  }
+            <motion.div
+              className="relative flex-1 max-w-md"
+              whileFocus={{ scale: 1.02 }}
+            >
+              <svg
+                className="absolute left-3 top-3 h-5 w-5 text-gray-400"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
                 />
-              </div>
-            </div>
+              </svg>
+              <motion.input
+                type="text"
+                placeholder="Search tasks by title or description..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                whileFocus={{ scale: 1.01 }}
+                className="
+                  w-full rounded-lg border-2 border-gray-200 bg-white pl-10 pr-4 py-2.5
+                  text-sm text-gray-900 placeholder-gray-500 transition-all duration-200
+                  focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100
+                "
+              />
+              {searchQuery && (
+                <motion.button
+                  onClick={() => setSearchQuery('')}
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.9 }}
+                  className="absolute right-3 top-3 text-gray-400 hover:text-gray-600"
+                  aria-label="Clear search"
+                >
+                  ✕
+                </motion.button>
+              )}
+            </motion.div>
+            {searchQuery && (
+              <motion.span
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="text-sm text-gray-600 whitespace-nowrap"
+              >
+                {filteredTasks.length} result{filteredTasks.length !== 1 ? 's' : ''}
+              </motion.span>
+            )}
+          </motion.div>
+        </div>
+      </motion.header>
 
-            <div className="form-actions">
-              <button type="submit" className="btn btn-primary">
-                Create Task
-              </button>
-              <button type="button" className="btn" onClick={() => setShowForm(false)}>
-                Cancel
-              </button>
-            </div>
-          </form>
+      {/* Main Content */}
+      <main className="mx-auto max-w-7xl px-6 py-8">
+        {/* Error Alert */}
+        {error && (
+          <motion.div
+            className="mb-6"
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.3 }}
+          >
+            <ErrorAlert
+              message={error.message}
+              onClose={clearError}
+            />
+          </motion.div>
         )}
 
+        {/* Task List */}
         <TaskList
-          tasks={tasks}
+          tasks={filteredTasks}
           loading={loading}
           onCompleteClick={handleCompleteTask}
+          onEditClick={handleEditClick}
           onDeleteClick={handleDeleteTask}
         />
       </main>
 
-      <style jsx>{`
-        .container {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 2rem;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        }
+      {/* Create Task Modal */}
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title="Create New Task"
+        size="lg"
+      >
+        <TaskForm
+          onSubmit={handleCreateTask}
+          onCancel={() => setShowCreateModal(false)}
+          loading={isCreating}
+        />
+      </Modal>
 
-        .header {
-          text-align: center;
-          margin-bottom: 2rem;
-          border-bottom: 2px solid #f0f0f0;
-          padding-bottom: 1rem;
-        }
-
-        .header h1 {
-          margin: 0;
-          font-size: 2.5rem;
-          color: #333;
-        }
-
-        .header p {
-          margin: 0.5rem 0 0 0;
-          color: #666;
-          font-size: 0.95rem;
-        }
-
-        .main {
-          width: 100%;
-        }
-
-        .error-banner {
-          padding: 1rem;
-          margin-bottom: 1.5rem;
-          background-color: #ffebee;
-          border: 1px solid #ef5350;
-          border-radius: 4px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          color: #c62828;
-        }
-
-        .error-banner p {
-          margin: 0;
-        }
-
-        .btn-close {
-          background: none;
-          border: none;
-          color: #c62828;
-          cursor: pointer;
-          font-size: 1.25rem;
-        }
-
-        .actions {
-          display: flex;
-          gap: 1rem;
-          margin-bottom: 2rem;
-        }
-
-        .btn {
-          padding: 0.75rem 1.5rem;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-          background-color: #fff;
-          color: #333;
-          cursor: pointer;
-          font-size: 1rem;
-          transition: all 0.2s ease;
-        }
-
-        .btn:hover:not(:disabled) {
-          background-color: #f5f5f5;
-        }
-
-        .btn:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-
-        .btn-primary {
-          background-color: #1976d2;
-          color: #fff;
-          border-color: #1976d2;
-        }
-
-        .btn-primary:hover {
-          background-color: #1565c0;
-        }
-
-        .btn-secondary {
-          background-color: #f5f5f5;
-          color: #333;
-        }
-
-        .task-form {
-          padding: 1.5rem;
-          margin-bottom: 2rem;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-          background-color: #fafafa;
-        }
-
-        .form-group {
-          margin-bottom: 1rem;
-        }
-
-        .form-group label {
-          display: block;
-          margin-bottom: 0.5rem;
-          color: #333;
-          font-weight: 500;
-        }
-
-        .form-group input,
-        .form-group textarea,
-        .form-group select {
-          width: 100%;
-          padding: 0.75rem;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-          font-size: 1rem;
-          font-family: inherit;
-        }
-
-        .form-group input:focus,
-        .form-group textarea:focus,
-        .form-group select:focus {
-          outline: none;
-          border-color: #1976d2;
-          box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.1);
-        }
-
-        .form-row {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 1rem;
-        }
-
-        .form-actions {
-          display: flex;
-          gap: 1rem;
-          margin-top: 1.5rem;
-        }
-
-        @media (max-width: 768px) {
-          .container {
-            padding: 1rem;
-          }
-
-          .header h1 {
-            font-size: 1.75rem;
-          }
-
-          .form-row {
-            grid-template-columns: 1fr;
-          }
-
-          .actions {
-            flex-direction: column;
-          }
-        }
-      `}</style>
+      {/* Edit Task Modal */}
+      <Modal
+        isOpen={showEditModal}
+        onClose={() => {
+          setShowEditModal(false);
+          setEditingTask(null);
+        }}
+        title={`Edit: ${editingTask?.title || 'Task'}`}
+        size="lg"
+      >
+        {editingTask && (
+          <TaskForm
+            onSubmit={handleUpdateTask}
+            onCancel={() => {
+              setShowEditModal(false);
+              setEditingTask(null);
+            }}
+            loading={isUpdating}
+            initialData={{
+              title: editingTask.title,
+              description: editingTask.description || '',
+              due_date: editingTask.due_date,
+              priority: editingTask.priority,
+              reminder_time: editingTask.reminder_time,
+            }}
+            isEditing={true}
+          />
+        )}
+      </Modal>
     </div>
   );
 }
