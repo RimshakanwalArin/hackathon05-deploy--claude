@@ -1,0 +1,245 @@
+name: Deploy to Azure AKS
+
+on:
+  push:
+    branches:
+      - main
+      - 001-phase-v-advanced
+    paths:
+      - 'services/**'
+      - 'frontend/**'
+      - 'k8s/**'
+      - '.github/workflows/deploy-to-azure.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+env:
+  REGISTRY: ghcr.io
+  RESOURCE_GROUP: phase-v-rg
+  AKS_CLUSTER_NAME: phase-v-aks
+  LOCATION: eastus
+  NAMESPACE: phase-v
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      matrix:
+        service:
+          - task-service
+          - notification-service
+          - audit-service
+        include:
+          - service: frontend
+            context: ./frontend
+            dockerfile: ./frontend/Dockerfile
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./services/${{ matrix.service }}
+          dockerfile: ./services/${{ matrix.service }}/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.service }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Get AKS credentials
+        run: |
+          az aks get-credentials \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --name ${{ env.AKS_CLUSTER_NAME }} \
+            --overwrite-existing
+
+      - name: Install Helm
+        uses: azure/setup-helm@v3
+        with:
+          version: 'latest'
+
+      - name: Create namespace
+        run: |
+          kubectl create namespace ${{ env.NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Create image pull secret
+        run: |
+          kubectl create secret docker-registry ghcr-secret \
+            --docker-server=${{ env.REGISTRY }} \
+            --docker-username=${{ github.actor }} \
+            --docker-password=${{ secrets.GITHUB_TOKEN }} \
+            --docker-email=${{ github.actor }}@example.com \
+            -n ${{ env.NAMESPACE }} \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Update Helm values
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          REGISTRY: ${{ env.REGISTRY }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          cat > k8s/helm/values-override.yaml <<EOF
+          taskService:
+            image:
+              repository: ${REGISTRY}/${REPOSITORY}/task-service
+              tag: ${IMAGE_TAG}
+          notificationService:
+            image:
+              repository: ${REGISTRY}/${REPOSITORY}/notification-service
+              tag: ${IMAGE_TAG}
+          auditService:
+            image:
+              repository: ${REGISTRY}/${REPOSITORY}/audit-service
+              tag: ${IMAGE_TAG}
+          frontend:
+            image:
+              repository: ${REGISTRY}/${REPOSITORY}/frontend
+              tag: ${IMAGE_TAG}
+          EOF
+
+      - name: Deploy task service
+        run: |
+          helm upgrade --install task-service ./k8s/helm/task-service-chart \
+            -n ${{ env.NAMESPACE }} \
+            --values k8s/helm/values.yaml \
+            --values k8s/helm/values-override.yaml \
+            --wait \
+            --timeout 5m
+
+      - name: Deploy notification service
+        run: |
+          helm upgrade --install notification-service ./k8s/helm/notification-service-chart \
+            -n ${{ env.NAMESPACE }} \
+            --values k8s/helm/values.yaml \
+            --values k8s/helm/values-override.yaml \
+            --wait \
+            --timeout 5m
+
+      - name: Deploy audit service
+        run: |
+          helm upgrade --install audit-service ./k8s/helm/audit-service-chart \
+            -n ${{ env.NAMESPACE }} \
+            --values k8s/helm/values.yaml \
+            --values k8s/helm/values-override.yaml \
+            --wait \
+            --timeout 5m
+
+      - name: Deploy frontend
+        run: |
+          helm upgrade --install frontend ./k8s/helm/frontend-chart \
+            -n ${{ env.NAMESPACE }} \
+            --values k8s/helm/values.yaml \
+            --values k8s/helm/values-override.yaml \
+            --wait \
+            --timeout 5m
+
+      - name: Wait for deployments
+        run: |
+          kubectl wait --for=condition=available --timeout=300s \
+            deployment/task-service \
+            deployment/notification-service \
+            deployment/audit-service \
+            deployment/frontend \
+            -n ${{ env.NAMESPACE }}
+
+      - name: Get deployment status
+        if: always()
+        run: |
+          echo "=== Deployments ==="
+          kubectl get deployments -n ${{ env.NAMESPACE }}
+          echo "=== Pods ==="
+          kubectl get pods -n ${{ env.NAMESPACE }}
+          echo "=== Services ==="
+          kubectl get services -n ${{ env.NAMESPACE }}
+
+      - name: Get service endpoints
+        if: success()
+        run: |
+          echo "=== Service Endpoints ==="
+          kubectl get svc -n ${{ env.NAMESPACE }} -o wide
+
+      - name: Verify health
+        run: |
+          echo "Waiting for services to be ready..."
+          sleep 30
+
+          TASK_SERVICE_POD=$(kubectl get pods -n ${{ env.NAMESPACE }} -l app=task-service -o jsonpath='{.items[0].metadata.name}')
+          echo "Testing task service pod: $TASK_SERVICE_POD"
+          kubectl exec -n ${{ env.NAMESPACE }} $TASK_SERVICE_POD -- curl -f http://localhost:8000/health || true
+
+      - name: Rollback on failure
+        if: failure()
+        run: |
+          echo "Deployment failed, checking logs..."
+          kubectl logs -n ${{ env.NAMESPACE }} --tail=50 -f || true
+          echo "Consider running: helm rollback <release> -n ${{ env.NAMESPACE }}"
+
+  notify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: always()
+
+    steps:
+      - name: Send Slack notification
+        if: ${{ secrets.SLACK_WEBHOOK }}
+        uses: slackapi/slack-github-action@v1
+        with:
+          payload: |
+            {
+              "text": "Phase V Deployment: ${{ job.status }}",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Deployment ${{ job.status }}*\n*Repository:* ${{ github.repository }}\n*Branch:* ${{ github.ref }}\n*Commit:* ${{ github.sha }}"
+                  }
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}

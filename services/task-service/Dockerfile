@@ -17,7 +17,7 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 # Install Python dependencies
-COPY requirements.txt .
+COPY services/task-service/requirements.txt .
 RUN pip install --upgrade pip setuptools wheel && \
     pip install --no-cache-dir -r requirements.txt
 
@@ -40,8 +40,8 @@ ENV PATH="/opt/venv/bin:$PATH"
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
 
 # Copy application code
-COPY --chown=appuser:appuser src/ ./src/
-COPY --chown=appuser:appuser ../shared/ ./shared/
+COPY --chown=appuser:appuser services/task-service/src/ ./src/
+COPY --chown=appuser:appuser services/shared/ ./shared/
 
 # Switch to non-root user
 USER appuser

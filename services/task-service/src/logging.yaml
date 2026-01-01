@@ -8,14 +8,6 @@ formatters:
   default:
     format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 
-  json:
-    (): python_json_logger.jsonlogger.JsonFormatter
-    format: "[%(asctime)s] %(name)s %(levelname)s %(message)s"
-    rename_fields:
-      asctime: "timestamp"
-      levelname: "level"
-      name: "logger"
-
 filters:
   access_log:
     (): uvicorn.logging.AccessLogFilter
@@ -25,13 +17,13 @@ handlers:
   console:
     class: logging.StreamHandler
     level: DEBUG
-    formatter: json
+    formatter: default
     stream: ext://sys.stdout
 
   access:
     class: logging.StreamHandler
     level: INFO
-    formatter: json
+    formatter: default
     filters: [access_log]
     stream: ext://sys.stdout
 

@@ -70,71 +70,62 @@ services:
     networks:
       - phase-v-network
 
-  # ==== Task Service (Placeholder for Phase 2) ====
-  # Uncomment after Task Service is implemented
-  # task-service:
-  #   build:
-  #     context: ./services/task-service
-  #     dockerfile: Dockerfile
-  #   container_name: phase-v-task-service
-  #   environment:
-  #     - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
-  #     - KAFKA_BROKERS=redpanda:9092
-  #     - DAPR_HOST=localhost
-  #     - DAPR_PORT=3500
-  #   ports:
-  #     - "8001:8001"
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #     redpanda:
-  #       condition: service_healthy
-  #   networks:
-  #     - phase-v-network
+  # ==== Task Service ====
+  task-service:
+    image: phase-v/task-service:0.1.0
+    container_name: phase-v-task-service
+    environment:
+      - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
+      - KAFKA_BROKERS=kafka:9092
+      - DAPR_HOST=placement
+      - DAPR_PORT=50005
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - phase-v-network
 
-  # ==== Notification Service (Placeholder for Phase 2) ====
-  # Uncomment after Notification Service is implemented
-  # notification-service:
-  #   build:
-  #     context: ./services/notification-service
-  #     dockerfile: Dockerfile
-  #   container_name: phase-v-notification-service
-  #   environment:
-  #     - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
-  #     - KAFKA_BROKERS=redpanda:9092
-  #     - DAPR_HOST=localhost
-  #     - DAPR_PORT=3500
-  #   ports:
-  #     - "8002:8002"
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #     redpanda:
-  #       condition: service_healthy
-  #   networks:
-  #     - phase-v-network
+  # ==== Notification Service ====
+  notification-service:
+    image: phase-v/notification-service:0.1.0
+    container_name: phase-v-notification-service
+    environment:
+      - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
+      - KAFKA_BROKERS=kafka:9092
+      - DAPR_HOST=placement
+      - DAPR_PORT=50005
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - phase-v-network
 
-  # ==== Audit Service (Placeholder for Phase 2) ====
-  # Uncomment after Audit Service is implemented
-  # audit-service:
-  #   build:
-  #     context: ./services/audit-service
-  #     dockerfile: Dockerfile
-  #   container_name: phase-v-audit-service
-  #   environment:
-  #     - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
-  #     - KAFKA_BROKERS=redpanda:9092
-  #     - DAPR_HOST=localhost
-  #     - DAPR_PORT=3500
-  #   ports:
-  #     - "8003:8003"
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #     redpanda:
-  #       condition: service_healthy
-  #   networks:
-  #     - phase-v-network
+  # ==== Audit Service ====
+  audit-service:
+    image: phase-v/audit-service:0.1.0
+    container_name: phase-v-audit-service
+    environment:
+      - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
+      - KAFKA_BROKERS=kafka:9092
+      - DAPR_HOST=placement
+      - DAPR_PORT=50005
+    ports:
+      - "8003:8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - phase-v-network
 
 volumes:
   postgres_data:

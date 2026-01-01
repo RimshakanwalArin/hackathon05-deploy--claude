@@ -1,0 +1,185 @@
+# Phase V - Helm Values Configuration
+# Used for all service deployments
+
+# Global configuration
+global:
+  namespace: phase-v
+  environment: production
+  logLevel: info
+
+# Task Service Configuration
+taskService:
+  name: task-service
+  replicaCount: 2
+  image:
+    repository: phasev/task-service
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 8000
+  healthCheck:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+  env:
+    DATABASE_URL: "postgresql://user:password@db.example.com:5432/phasev_db"
+    KAFKA_BROKERS: "event-hub.example.com:9092"
+    DAPR_HOST: "localhost"
+    DAPR_GRPC_PORT: "50001"
+    LOG_LEVEL: "info"
+
+# Notification Service Configuration
+notificationService:
+  name: notification-service
+  replicaCount: 2
+  image:
+    repository: phasev/notification-service
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 8002
+  healthCheck:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+
+# Audit Service Configuration
+auditService:
+  name: audit-service
+  replicaCount: 2
+  image:
+    repository: phasev/audit-service
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 8003
+  healthCheck:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+
+# Frontend Configuration
+frontend:
+  name: frontend
+  replicaCount: 2
+  image:
+    repository: phasev/frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 3000
+  healthCheck:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+  env:
+    API_ENDPOINT: "http://task-service:8000"
+    ENVIRONMENT: "production"
+
+# Dapr Configuration
+dapr:
+  enabled: true
+  namespace: dapr-system
+  mtls:
+    enabled: true
+
+# Database Configuration
+database:
+  host: "db.example.com"
+  port: 5432
+  name: "phasev_db"
+  ssl: true
+  maxConnections: 20
+
+# Kafka/Event Hubs Configuration
+kafka:
+  brokers: "event-hub.example.com:9092"
+  topics:
+    - name: "task-events"
+      partitions: 3
+      replicationFactor: 2
+    - name: "task-updates"
+      partitions: 3
+      replicationFactor: 2
+    - name: "reminders"
+      partitions: 3
+      replicationFactor: 2
+    - name: "audit-events"
+      partitions: 3
+      replicationFactor: 2
+
+# Networking
+networking:
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    hosts:
+      - host: "api.example.com"
+        paths:
+          - path: "/"
+            pathType: Prefix
+      - host: "app.example.com"
+        paths:
+          - path: "/"
+            pathType: Prefix
+    tls:
+      - secretName: api-tls
+        hosts:
+          - api.example.com
+      - secretName: app-tls
+        hosts:
+          - app.example.com
+
+# Monitoring
+monitoring:
+  prometheus:
+    enabled: true
+    retention: "30d"
+  grafana:
+    enabled: true
+    adminPassword: "changeme"
+    persistence:
+      enabled: true
+      size: 10Gi
+
+# Security
+security:
+  rbac:
+    enabled: true
+  networkPolicy:
+    enabled: true
+  podSecurityPolicy:
+    enabled: true
+
+# Scaling
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
