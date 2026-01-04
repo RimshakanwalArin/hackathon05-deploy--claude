@@ -139,6 +139,23 @@ services:
     networks:
       - phase-v-network
 
+  # ==== Frontend (Next.js) ====
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: phase-v-frontend
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - NEXT_PUBLIC_API_URL=http://localhost:8001
+    ports:
+      - "3001:3000"
+    depends_on:
+      - task-service
+    networks:
+      - phase-v-network
+
 volumes:
   postgres_data:
     driver: local
