@@ -75,7 +75,11 @@ services:
     image: phase-v/task-service:0.1.0
     container_name: phase-v-task-service
     environment:
-      - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432
+      - DATABASE_NAME=neondb
+      - DATABASE_USER=neondb_owner
+      - DATABASE_PASSWORD=password
       - KAFKA_BROKERS=kafka:9092
       - DAPR_HOST=placement
       - DAPR_PORT=50005
@@ -94,7 +98,11 @@ services:
     image: phase-v/notification-service:0.1.0
     container_name: phase-v-notification-service
     environment:
-      - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432
+      - DATABASE_NAME=neondb
+      - DATABASE_USER=neondb_owner
+      - DATABASE_PASSWORD=password
       - KAFKA_BROKERS=kafka:9092
       - DAPR_HOST=placement
       - DAPR_PORT=50005
@@ -113,7 +121,11 @@ services:
     image: phase-v/audit-service:0.1.0
     container_name: phase-v-audit-service
     environment:
-      - DATABASE_URL=postgresql://neondb_owner:password@postgres:5432/neondb
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432
+      - DATABASE_NAME=neondb
+      - DATABASE_USER=neondb_owner
+      - DATABASE_PASSWORD=password
       - KAFKA_BROKERS=kafka:9092
       - DAPR_HOST=placement
       - DAPR_PORT=50005

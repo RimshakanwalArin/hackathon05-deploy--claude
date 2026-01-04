@@ -2,6 +2,10 @@
 -- PostgreSQL Initialization Script
 -- Creates schemas for all microservices
 
+-- ==== Database Setup ====
+-- Ensure main database exists (should be created by POSTGRES_DB env var)
+-- Create schemas for services
+
 -- ==== Task Service Schema ====
 CREATE SCHEMA IF NOT EXISTS tasks_schema;
 

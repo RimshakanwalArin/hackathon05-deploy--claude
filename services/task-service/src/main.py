@@ -23,7 +23,7 @@ from .dapr.pubsub import get_pubsub_client, EventType
 # Import shared models
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "shared"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "shared"))
 from models.schemas import (
     ErrorResponse, HealthCheckResponse, ReadinessResponse,
     TaskCreateRequest, TaskUpdateRequest, TaskResponse, TaskListResponse,

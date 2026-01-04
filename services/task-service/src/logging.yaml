@@ -1,5 +1,5 @@
 # [T006] Logging Configuration for Task Service
-# Structured logging with JSON format for cloud-native deployments
+# Simple logging configuration for development
 
 version: 1
 disable_existing_loggers: false
@@ -8,23 +8,11 @@ formatters:
   default:
     format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 
-filters:
-  access_log:
-    (): uvicorn.logging.AccessLogFilter
-    excluded_paths: '^\/(health|ready)($|\?)'
-
 handlers:
   console:
     class: logging.StreamHandler
-    level: DEBUG
-    formatter: default
-    stream: ext://sys.stdout
-
-  access:
-    class: logging.StreamHandler
     level: INFO
     formatter: default
-    filters: [access_log]
     stream: ext://sys.stdout
 
 loggers:
@@ -33,17 +21,7 @@ loggers:
     handlers: [console]
     propagate: false
 
-  uvicorn.access:
-    level: INFO
-    handlers: [access]
-    propagate: false
-
   task_service:
-    level: INFO
-    handlers: [console]
-    propagate: false
-
-  dapr:
     level: INFO
     handlers: [console]
     propagate: false
